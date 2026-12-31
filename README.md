@@ -1,5 +1,19 @@
 # Subaco
 
+> **お知らせ（2027年1月）**
+>
+> - **テンプレートのサポート終了:** 3 つのテンプレートが使う nixpkgs 26.05 のセキュリティ更新は、
+>   [2026年12月31日で終わりました](https://nixos.org/blog/announcements/2026/nixos-2605/)。
+>   テンプレートから作ったプロジェクトも同じです。使い続ける場合は、`flake.nix` の `nixos-26.05` を
+>   `nixos-26.11` に変えて `nix flake update` を実行してください。
+>   26.11 でもパッケージ名と設定が有効なことは確かめましたが、devShell の起動までは試していません。
+>   `nixfmt-rfc-style` と `stdenv.isLinux` に、名前の変更を知らせる警告が出ます。
+> - **Intel Mac:** nixpkgs は 26.11 から `x86_64-darwin` に対応せず、切り替えるとエラーになります。26.05 が最後の版です。
+> - **26.11 で変わるツール:** hyperfine 2.0 はオプションと出力形式が変わります。multi-agent の Linux では Podman が 6 になります。
+> - **方針の変更:** Subaco は、どのエージェントの作業にも同じ検査を実行し、結果を記録する道具へ絞ります。
+>   下で説明している 5 つのプレーンをそろえる構成には、新しい機能を足しません。
+> - **実行プレーン:** [subaco-shim](https://github.com/subaco-dev/subaco-shim) の開発は凍結しました。
+
 **AI エージェント・ネイティブ開発環境ボイラープレートエンジン** — Nix flake テンプレート集。
 
 Subaco は、マルチベンダーのコーディングエージェント（Claude Code / Codex / Gemini CLI / Copilot /
