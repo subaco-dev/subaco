@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -78,7 +79,9 @@ def parse_checks(text: str) -> dict[str, dict]:
         else:
             raise SetupError(f"checks.{name}.run には文字列か文字列の配列を書いてください")
         if timeout is not None and (
-            isinstance(timeout, bool) or not isinstance(timeout, int | float) or timeout <= 0
+            isinstance(timeout, bool)
+            or not isinstance(timeout, int | float)
+            or not 0 < timeout < float("inf")  # inf と nan（TOML で書ける）も断る
         ):
             raise SetupError(f"checks.{name}.timeout には正の秒数を書いてください")
         checks[name] = {"argv": argv, "timeout": timeout}
@@ -87,16 +90,19 @@ def parse_checks(text: str) -> dict[str, dict]:
 
 # ---- 実行（記録と失敗箇所の取り出しは hive に任せる）------------------------------------------
 def run_check(hive: str, name: str, check: dict, cwd: Path) -> dict:
-    command = [hive, "run", "--json", "--check", name]
+    command = [hive, "run", "--json", f"--check={name}"]  # 名前が - で始まってもよい形で渡す
     if check["timeout"] is not None:
         command += ["--timeout", str(check["timeout"])]
-    p = subprocess.run(
-        [*command, "--", *check["argv"]],
-        cwd=cwd,
-        stdin=subprocess.DEVNULL,  # 入力待ちで止まらないようにする
-        stdout=subprocess.PIPE,
-        text=True,
-    )
+    try:
+        p = subprocess.run(
+            [*command, "--", *check["argv"]],
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,  # 入力待ちで止まらないようにする
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+    except (OSError, ValueError) as exc:  # ValueError は引数に NUL があるとき
+        raise SetupError(f"checks.{name} を実行できません: {exc}") from None
     try:
         record = json.loads(p.stdout)
         return {
@@ -138,13 +144,17 @@ def print_result(result: dict) -> None:
 
 def cmd_check(args: argparse.Namespace) -> int:
     config = find_config(Path.cwd().resolve())
-    checks = parse_checks(config.read_text(encoding="utf-8"))
+    try:
+        text = config.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SetupError(f"{CONFIG_NAME} を読めません: {exc}") from None
+    checks = parse_checks(text)
     if unknown := [n for n in args.names if n not in checks]:
         raise SetupError(f"知らない検査です: {', '.join(unknown)}（あるもの: {', '.join(checks)}）")
     if args.list:
         for name, check in checks.items():
             argv = check["argv"]
-            shown = argv[2] if argv[:2] == ["sh", "-c"] else " ".join(argv)
+            shown = argv[2] if argv[:2] == ["sh", "-c"] and len(argv) == 3 else shlex.join(argv)
             print(f"{name}: {shown}")
         return 0
     hive = shutil.which(os.environ.get("HIVE_BIN", "hive"))
@@ -152,6 +162,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         raise SetupError(
             "hive が見つかりません（PATH に置くか、HIVE_BIN で場所を指定してください）"
         )
+    hive = os.path.abspath(hive)  # 検査は subaco.toml の場所で動くので、相対パスのままにしない
 
     results = []
     for name in args.names or checks:

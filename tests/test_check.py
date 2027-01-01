@@ -137,3 +137,47 @@ def test_missing_config_and_missing_or_old_hive(proj, env, tmp_path):
     assert (p.returncode, "hive が見つかりません" in p.stderr) == (2, True)
     p = subaco(proj, {**env, "HIVE_BIN": shutil.which("true")}, "check")
     assert (p.returncode, "受け取れません" in p.stderr) == (2, True)
+
+
+@pytest.mark.parametrize("value", ["inf", "nan", "-inf"])
+def test_non_finite_timeout_is_a_setup_error(proj, env, value):
+    config(proj, f'[checks.a]\nrun = "true"\ntimeout = {value}\n')
+    p = subaco(proj, env, "check")
+    assert p.returncode == 2 and "timeout" in p.stderr
+
+
+def test_check_name_may_start_with_a_hyphen(proj, env):
+    config(proj, '[checks.--json]\nrun = "true"\n[checks.-x]\nrun = "true"\n')
+    p = subaco(proj, env, "check", "--json")
+    assert p.returncode == 0, p.stderr
+    assert [c["name"] for c in json.loads(p.stdout)["checks"]] == ["--json", "-x"]
+
+
+def test_relative_hive_bin_works_from_a_subdirectory(proj, env):
+    """検査は subaco.toml の場所で動くが、HIVE_BIN は呼び出した場所から数える。"""
+    config(proj, '[checks.a]\nrun = "true"\n')
+    sub = proj / "sub"
+    sub.mkdir()
+    target = shutil.which(env["HIVE_BIN"])
+    (sub / "hive").symlink_to(target)
+    p = subaco(sub, {**env, "HIVE_BIN": "./hive"}, "check")
+    assert p.returncode == 0, p.stderr
+
+
+@pytest.mark.parametrize(
+    "data", [b'[checks.a]\nrun = "\xff"\n', b'[checks.a]\nrun = "a\\u0000b"\n']
+)
+def test_unusable_config_text_is_a_setup_error(proj, env, data):
+    (proj / "subaco.toml").write_bytes(data)
+    p = subaco(proj, env, "check")
+    assert p.returncode == 2 and "エラー" in p.stderr and "Traceback" not in p.stderr
+
+
+def test_list_shows_any_valid_command(proj, env):
+    config(
+        proj,
+        '[checks.a]\nrun = ["sh", "-c"]\n[checks.b]\nrun = ["echo", "x y"]\n[checks.c]\nrun = "a | b"\n',
+    )
+    p = subaco(proj, env, "check", "--list")
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.splitlines() == ["a: sh -c", "b: echo 'x y'", "c: a | b"]
