@@ -30,6 +30,28 @@ Subaco は、マルチベンダーのコーディングエージェント（Clau
 どのファイルの何行目がなぜ失敗したかを返し、結果は [subaco-hive](https://github.com/subaco-dev/subaco-hive) の
 `hive` に残ります。Nix もテンプレートも要らず、今あるリポジトリに `subaco.toml` を 1 つ足せば使えます。
 
+### 入れ方
+
+`python3`（3.11 以上）と [uv](https://docs.astral.sh/uv/) が必要です。macOS に付属の `python3` は古いことがあるので、
+先に `python3 --version` で確かめてください。
+
+```sh
+# hive（PyPI には未公開のため GitHub から入れる）
+uv tool install git+https://github.com/subaco-dev/subaco-hive
+
+# subaco（1 ファイルを PATH の通った場所に置く）
+mkdir -p ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/subaco-dev/subaco/main/bin/subaco -o ~/.local/bin/subaco
+chmod +x ~/.local/bin/subaco
+```
+
+`hive --help` と `subaco --help` が表示されれば使えます。「command not found」になるときは、`~/.local/bin` を `PATH` に足してください。
+新しくするときは、`uv tool upgrade subaco-hive` を実行し、`curl` の行をもう一度実行します。
+
+### 使い方
+
+リポジトリの直下に `subaco.toml` を置きます。
+
 ```toml
 [checks.lint]
 run = "ruff check ."
@@ -46,7 +68,7 @@ subaco check --json   # 結果を JSON で受け取る
 hive why src/app.py   # そのファイルの過去の失敗と、いまも失敗するか
 ```
 
-- **必須:** Python 3.11 以上と `hive`（`hive run` に対応した版）。実体は [`bin/subaco`](bin/subaco) の 1 ファイルです。
+- **必須:** Python 3.11 以上と `hive`（`hive run` に対応した版）。`hive` を別の場所に置いたときは `HIVE_BIN` で指定します。
 - **注意:** `subaco.toml` に書かれたコマンドをそのまま実行します。信頼できないリポジトリでは中身を確かめてください。
 
 ## 前提条件（テンプレートの外側）
