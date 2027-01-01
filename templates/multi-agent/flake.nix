@@ -5,7 +5,7 @@
   # 自己完結（nixpkgs 直接参照・forAllSystems）。
   description = "agent-native product template (multi-agent)";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs =
     { self, nixpkgs }:
@@ -16,7 +16,6 @@
           "x86_64-linux"
           "aarch64-linux"
           "aarch64-darwin"
-          "x86_64-darwin"
         ] (system: f nixpkgs.legacyPackages.${system});
     in
     {
@@ -70,8 +69,8 @@
                 pkgs.openssh # リモート CubeSandbox 接続用（強隔離オプション）
               ]
               # podman は cube-shim のローカルフォールバック用。Linux のみ nixpkgs から入れる
-              # （macOS Apple Silicon は Apple Container、Intel Mac はシステム podman を使う）。
-              ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.podman ];
+              # （macOS は Apple Container を使う）。
+              ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.podman ];
             # 注: e2b-code-interpreter は uv 側（pyproject / uv.lock）で管理し、devShell には入れない。
 
             # bootstrap 未実行ガード + uv sync 冪等実行 + agent-context 軽量チェック

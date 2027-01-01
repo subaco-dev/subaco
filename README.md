@@ -2,13 +2,12 @@
 
 > **お知らせ（2027年1月）**
 >
-> - **テンプレートのサポート終了:** 3 つのテンプレートが使う nixpkgs 26.05 のセキュリティ更新は、
->   [2026年12月31日で終わりました](https://nixos.org/blog/announcements/2026/nixos-2605/)。
->   テンプレートから作ったプロジェクトも同じです。使い続ける場合は、`flake.nix` の `nixos-26.05` を
->   `nixos-26.11` に変えて `nix flake update` を実行してください。
->   26.11 でもパッケージ名と設定が有効なことは確かめましたが、devShell の起動までは試していません。
->   `nixfmt-rfc-style` と `stdenv.isLinux` に、名前の変更を知らせる警告が出ます。
-> - **Intel Mac:** nixpkgs は 26.11 から `x86_64-darwin` に対応せず、切り替えるとエラーになります。26.05 が最後の版です。
+> - **テンプレートの土台を更新:** 3 つのテンプレートは nixpkgs 26.11 を使うようになりました。
+>   前の 26.05 は、[2026年12月31日でセキュリティ更新が終わっています](https://nixos.org/blog/announcements/2026/nixos-2605/)。
+>   すでに作ったプロジェクトは自動では変わりません。`flake.nix` の `nixos-26.05` を `nixos-26.11` に変え、
+>   対応システムの一覧から `"x86_64-darwin"` を消して、`nix flake update` を実行してください。
+>   `nixfmt-rfc-style` と `stdenv.isLinux` は警告が出るので、`nixfmt` と `stdenv.hostPlatform.isLinux` に変えます。
+> - **Intel Mac:** nixpkgs が 26.11 から `x86_64-darwin` に対応しなくなったため、テンプレートの対象から外しました。26.05 が最後の版です。
 > - **26.11 で変わるツール:** hyperfine 2.0 はオプションと出力形式が変わります。multi-agent の Linux では Podman が 6 になります。
 > - **方針の変更:** Subaco は、どのエージェントの作業にも同じ検査を実行し、結果を記録する道具へ絞ります。
 >   下で説明している 5 つのプレーンをそろえる構成には、新しい機能を足しません。
@@ -117,7 +116,7 @@ bash ./bootstrap.sh
 
 ## バージョンと nixpkgs ピン方針
 
-- **nixpkgs は常に現行安定リリースへ追随**します（2026-07 時点で `nixos-26.05`）。NixOS のリリース
+- **nixpkgs は常に現行安定リリースへ追随**します（2027-01 時点で `nixos-26.11`）。NixOS のリリース
   サイクル（5 月 / 11 月）に合わせて更新します。各テンプレートは nixpkgs を直接参照し、
   `flake.lock` で完全固定されます。
 - **テンプレート取得は安定タグ参照を推奨**します。`nix flake init -t github:subaco-dev/subaco#standard` は
