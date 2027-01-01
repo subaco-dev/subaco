@@ -7,7 +7,7 @@
   # 自己完結（nixpkgs 直接参照・forAllSystems）。
   description = "agent-native product template (standard)";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs =
     { self, nixpkgs }:
@@ -18,7 +18,6 @@
           "x86_64-linux"
           "aarch64-linux"
           "aarch64-darwin"
-          "x86_64-darwin"
         ] (system: f nixpkgs.legacyPackages.${system});
     in
     {

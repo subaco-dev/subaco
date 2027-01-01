@@ -9,7 +9,7 @@ nix_files := "flake.nix templates/minimal/flake.nix templates/standard/flake.nix
 default:
     @just --list
 
-# Nix / シェルの整形（破壊的。nixfmt-rfc-style + shfmt）。
+# Nix / シェルの整形（破壊的。nixfmt + shfmt）。
 fmt:
     nixfmt {{ nix_files }}
     # シェルは 2 スペース・ケースインデント（.editorconfig と一致）。

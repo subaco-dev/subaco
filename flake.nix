@@ -5,19 +5,18 @@
   description = "Subaco — agent-native product boilerplate（flake templates）";
 
   # nixpkgs は常に現行安定リリースへ追随する（5 月／11 月リリースに合わせて更新）。
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
   outputs =
     { self, nixpkgs }:
     let
-      # サポート対象の 4 システム（forAllSystems）。
+      # サポート対象の 3 システム（forAllSystems）。Intel Mac は nixpkgs 26.11 から対象外。
       forAllSystems =
         f:
         nixpkgs.lib.genAttrs [
           "x86_64-linux"
           "aarch64-linux"
           "aarch64-darwin"
-          "x86_64-darwin"
         ] (system: f nixpkgs.legacyPackages.${system});
     in
     {
@@ -116,7 +115,7 @@
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = with pkgs; [
-            nixfmt-rfc-style # Nix フォーマッタ（RFC スタイル）
+            nixfmt # Nix フォーマッタ（RFC スタイル）
             nil # Nix LSP
             statix # Nix lint
             shellcheck # シェル lint（ラッパースクリプト検査）
@@ -127,6 +126,6 @@
       });
 
       # `nix fmt` 用フォーマッタ。
-      formatter = forAllSystems (pkgs: pkgs.nixfmt-rfc-style);
+      formatter = forAllSystems (pkgs: pkgs.nixfmt);
     };
 }

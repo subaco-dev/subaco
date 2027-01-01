@@ -37,7 +37,7 @@
     hyperfine # ベンチマーク
     tokei # コード統計
     jc # コマンド出力の JSON 化
-    nixfmt-rfc-style # Nix フォーマッタ
+    nixfmt # Nix フォーマッタ
     statix # Nix lint
     nil # Nix LSP
     typos # スペルチェック
