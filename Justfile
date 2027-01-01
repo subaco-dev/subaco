@@ -66,3 +66,7 @@ sync-sandbox-run shim_dir="../subaco-shim":
 # sandbox_run.py の同期検査（非破壊。隣接 checkout があるときの開発補助）。
 sync-sandbox-run-check shim_dir="../subaco-shim":
     diff -q {{ shim_dir }}/scripts/sandbox_run.py templates/multi-agent/scripts/sandbox_run.py
+
+# subaco check のテスト（隣の subaco-hive か HIVE_BIN の hive を使う。無ければ skip）。
+test:
+    uv run --python 3.11 --with pytest --no-project pytest -q tests

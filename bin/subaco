@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""subaco: リポジトリに書いた検査を実行し、失敗の詳しい内容を返して、結果を残す。
+
+使い方:
+  subaco check              すべての検査を実行する
+  subaco check <名前...>    指定した検査だけを実行する
+  subaco check --json       結果を JSON で返す
+  subaco check --list       検査の一覧を表示する
+
+検査は、リポジトリの直下（または上位）の subaco.toml に書く:
+
+  [checks.lint]
+  run = "ruff check ."                     # 文字列はシェルで、配列はそのまま実行する
+
+  [checks.test]
+  run = ["python3", "-m", "pytest", "-q"]
+  timeout = 600                            # 任意。秒
+
+必須: Python 3.11 以上と hive（subaco-hive の CLI）。検査は subaco.toml のある場所で実行する。
+人・Claude Code・Codex・CI のどれからも同じコマンドで呼べる。
+終了コード: 0=すべて合格 / 1=失敗あり / 2=設定や実行環境の誤り。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+CONFIG_NAME = "subaco.toml"
+MAX_FAILURES = 20
+TAIL_LINES = 30
+
+
+class SetupError(Exception):
+    """設定や実行環境の誤り（検査の失敗とは区別する）。"""
+
+
+# ---- 設定（読んで検証するだけ）----------------------------------------------------------------
+def find_config(start: Path) -> Path:
+    for directory in (start, *start.parents):
+        if (directory / CONFIG_NAME).is_file():
+            return directory / CONFIG_NAME
+        if (directory / ".git").exists():
+            break
+    raise SetupError(f"{CONFIG_NAME} が見つかりません（書き方は subaco --help）")
+
+
+def parse_checks(text: str) -> dict[str, dict]:
+    """subaco.toml を {名前: {"argv": [...], "timeout": 秒 or None}} にする。書いた順を保つ。"""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise SetupError(f"{CONFIG_NAME} を読めません: {exc}") from None
+    tables = data.pop("checks", None)
+    if data:
+        raise SetupError(f"知らない項目です: {', '.join(data)}")
+    if not isinstance(tables, dict) or not tables:
+        raise SetupError("検査が 1 つもありません（[checks.<名前>] を書いてください）")
+    checks = {}
+    for name, table in tables.items():
+        if not isinstance(table, dict):
+            raise SetupError(f"checks.{name} は表で書いてください")
+        if unknown := set(table) - {"run", "timeout"}:
+            raise SetupError(
+                f"checks.{name} に知らない項目があります: {', '.join(sorted(unknown))}"
+            )
+        run, timeout = table.get("run"), table.get("timeout")
+        if isinstance(run, str) and run.strip():
+            argv = ["sh", "-c", run]
+        elif isinstance(run, list) and run and all(isinstance(a, str) for a in run):
+            argv = run
+        else:
+            raise SetupError(f"checks.{name}.run には文字列か文字列の配列を書いてください")
+        if timeout is not None and (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, int | float)
+            or not 0 < timeout < float("inf")  # inf と nan（TOML で書ける）も断る
+        ):
+            raise SetupError(f"checks.{name}.timeout には正の秒数を書いてください")
+        checks[name] = {"argv": argv, "timeout": timeout}
+    return checks
+
+
+# ---- 実行（記録と失敗箇所の取り出しは hive に任せる）------------------------------------------
+def run_check(hive: str, name: str, check: dict, cwd: Path) -> dict:
+    command = [hive, "run", "--json", f"--check={name}"]  # 名前が - で始まってもよい形で渡す
+    if check["timeout"] is not None:
+        command += ["--timeout", str(check["timeout"])]
+    try:
+        p = subprocess.run(
+            [*command, "--", *check["argv"]],
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,  # 入力待ちで止まらないようにする
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+    except (OSError, ValueError) as exc:  # ValueError は引数に NUL があるとき
+        raise SetupError(f"checks.{name} を実行できません: {exc}") from None
+    try:
+        record = json.loads(p.stdout)
+        return {
+            "name": name,
+            "ok": record["exit_code"] == 0,
+            "exit_code": record["exit_code"],
+            "duration_ms": record.get("duration_ms"),
+            "failures": record.get("failures", []),
+            "output_tail": record.get("output_tail", ""),
+            "stored": record.get("stored"),
+        }
+    except (ValueError, KeyError, TypeError):
+        raise SetupError(
+            f"hive から結果を受け取れません（終了コード {p.returncode}）。"
+            "hive run に対応した subaco-hive が必要です"
+        ) from None
+
+
+# ---- 表示 --------------------------------------------------------------------------------------
+def print_result(result: dict) -> None:
+    seconds = f"{(result['duration_ms'] or 0) / 1000:.1f} 秒"
+    if result["ok"]:
+        print(f"合格 {result['name']}（{seconds}）", flush=True)
+        return
+    print(f"失敗 {result['name']}（終了コード {result['exit_code']}、{seconds}）")
+    failures = result["failures"]
+    for f in failures[:MAX_FAILURES]:
+        line = f":{f['line']}" if f["line"] else ""
+        print(f"  {f['path']}{line} {f['message']}".rstrip())
+    if len(failures) > MAX_FAILURES:
+        print(f"  ほか {len(failures) - MAX_FAILURES} か所")
+    tail = result["output_tail"].splitlines()[-TAIL_LINES:]
+    if tail:
+        print("  出力の末尾:")
+        for text in tail:
+            print(f"  | {text}")
+    sys.stdout.flush()
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    config = find_config(Path.cwd().resolve())
+    try:
+        text = config.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise SetupError(f"{CONFIG_NAME} を読めません: {exc}") from None
+    checks = parse_checks(text)
+    if unknown := [n for n in args.names if n not in checks]:
+        raise SetupError(f"知らない検査です: {', '.join(unknown)}（あるもの: {', '.join(checks)}）")
+    if args.list:
+        for name, check in checks.items():
+            argv = check["argv"]
+            shown = argv[2] if argv[:2] == ["sh", "-c"] and len(argv) == 3 else shlex.join(argv)
+            print(f"{name}: {shown}")
+        return 0
+    hive = shutil.which(os.environ.get("HIVE_BIN", "hive"))
+    if hive is None:
+        raise SetupError(
+            "hive が見つかりません（PATH に置くか、HIVE_BIN で場所を指定してください）"
+        )
+    hive = os.path.abspath(hive)  # 検査は subaco.toml の場所で動くので、相対パスのままにしない
+
+    results = []
+    for name in args.names or checks:
+        results.append(run_check(hive, name, checks[name], config.parent))
+        if not args.json:
+            print_result(results[-1])
+    failed = [r["name"] for r in results if not r["ok"]]
+    if args.json:
+        print(json.dumps({"ok": not failed, "checks": results}, ensure_ascii=False))
+    elif failed:
+        print(f"{len(results)} 件中 {len(failed)} 件が失敗: {', '.join(failed)}")
+        print("過去の失敗は hive why <パス> で確認できます。")
+    else:
+        print(f"{len(results)} 件すべて合格")
+    return 1 if failed else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="subaco", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    check = sub.add_parser("check", help="検査を実行する。")
+    check.add_argument("names", nargs="*", metavar="名前")
+    check.add_argument("--json", action="store_true", help="結果を JSON で返す。")
+    check.add_argument("--list", action="store_true", help="検査の一覧を表示する。")
+    check.set_defaults(func=cmd_check)
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except SetupError as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

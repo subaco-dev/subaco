@@ -24,6 +24,31 @@ Subaco は、マルチベンダーのコーディングエージェント（Clau
 - ライセンス: Apache-2.0
 - GitHub: `github:subaco-dev/subaco`
 
+## 検査をそろえて記録する: `subaco check`
+
+どのエージェントからも、人からも、CI からも、同じ検査を同じコマンドで実行します。失敗したときは
+どのファイルの何行目がなぜ失敗したかを返し、結果は [subaco-hive](https://github.com/subaco-dev/subaco-hive) の
+`hive` に残ります。Nix もテンプレートも要らず、今あるリポジトリに `subaco.toml` を 1 つ足せば使えます。
+
+```toml
+[checks.lint]
+run = "ruff check ."
+
+[checks.test]
+run = ["python3", "-m", "pytest", "-q"]
+timeout = 600   # 任意（秒）
+```
+
+```sh
+subaco check          # すべて実行（終了コード 0=合格 / 1=失敗あり / 2=設定の誤り）
+subaco check test     # 指定した検査だけ
+subaco check --json   # 結果を JSON で受け取る
+hive why src/app.py   # そのファイルの過去の失敗と、いまも失敗するか
+```
+
+- **必須:** Python 3.11 以上と `hive`（`hive run` に対応した版）。実体は [`bin/subaco`](bin/subaco) の 1 ファイルです。
+- **注意:** `subaco.toml` に書かれたコマンドをそのまま実行します。信頼できないリポジトリでは中身を確かめてください。
+
 ## 前提条件（テンプレートの外側）
 
 次の 2 つだけは事前にホストへインストールしておいてください（それ以外のツールは flake が固定します）:
