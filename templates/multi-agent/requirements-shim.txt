@@ -9,6 +9,6 @@
 #   uv export --no-dev --no-emit-project --format requirements-txt -o requirements-shim.txt
 #
 # subaco-shim は certifi を必須依存に持つため extras の指定は不要（hive とは異なる）。
-# `--no-emit-project` はプロジェクト自身を除く（版の固定は `subaco-shim==<版>` 側で行うため）。
+# `--no-emit-project` はプロジェクト自身を除く（shim 自体の固定は wrappers 側のコミット番号で行うため）。
 #
 # TODO(リリース): subaco-shim の初回 PyPI 公開（v0.0.0）時に実ピンで置き換える。

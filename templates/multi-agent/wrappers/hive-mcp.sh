@@ -3,6 +3,9 @@
 #
 # 重要: stdout は JSON-RPC 専有。本ラッパーの診断出力は stderr のみに出す。
 #
+# 取得元: PyPI には未公開のため、GitHub のコミット番号で固定する。PyPI の名前では取得しない
+# （第三者が同じ名前で登録すると、そのコードが動いてしまうため）。
+#
 # 依存の完全固定: テンプレート同梱の requirements-hive.txt（リリース時の uv export 産物）が
 # あれば --with-requirements で推移依存（zvec・fastembed・mcp SDK 等）をピン留めする。
 # dev fallback: SUBACO_HIVE_DEV にローカル subaco-hive のパスがあれば --from で起動する。
@@ -28,6 +31,11 @@ find_up() {
   return 1
 }
 
+# 取得元の固定。更新するときは subaco-hive の main のコミット番号に差し替える。
+# 依存はすべて extras にあるため [mcp,memory] の明示が必須（上記コメント参照）。
+hive_ref="2c8dda70b7f241d31da4efdfe28201bd3ce0c4bb"
+hive_src="subaco-hive[mcp,memory] @ git+https://github.com/subaco-dev/subaco-hive@${hive_ref}"
+
 # 1) dev fallback: 公開前でもローカルソースから起動できる（extras 込み——上記コメント参照）。
 if [ -n "${SUBACO_HIVE_DEV:-}" ]; then
   exec uvx --from "${SUBACO_HIVE_DEV}[mcp,memory]" subaco-hive
@@ -35,9 +43,9 @@ fi
 
 # 2) ピン留め requirements があれば推移依存を完全固定して起動。
 if req=$(find_up requirements-hive.txt); then
-  exec uvx --with-requirements "$req" subaco-hive==0.0.0
+  exec uvx --with-requirements "$req" --from "$hive_src" subaco-hive
 fi
 
-# 3) requirements 不在時（未リリース dev 等）は素の uvx にフォールバック。
-echo "hive-mcp: requirements-hive.txt 未検出。ピン留めなしで subaco-hive==0.0.0 を起動します。" >&2
-exec uvx subaco-hive==0.0.0
+# 3) requirements 不在時は、推移依存のピン留めなしで起動する（subaco-hive 自体は固定のまま）。
+echo "hive-mcp: requirements-hive.txt 未検出。推移依存のピン留めなしで起動します。" >&2
+exec uvx --from "$hive_src" subaco-hive

@@ -44,14 +44,20 @@
           # hive-mcp: .mcp.json が呼ぶ command。uvx で subaco-hive（stdio MCP）を起動。
           hive-mcp = pkgs.writeShellApplication {
             name = "hive-mcp";
-            runtimeInputs = [ pkgs.uv ];
+            runtimeInputs = [
+              pkgs.uv
+              pkgs.git # uvx が GitHub から取得するため
+            ];
             text = builtins.readFile ./wrappers/hive-mcp.sh;
           };
 
           # cube-shim: uvx で subaco-shim serve（ローカル実行シム）を起動。
           cube-shim = pkgs.writeShellApplication {
             name = "cube-shim";
-            runtimeInputs = [ pkgs.uv ];
+            runtimeInputs = [
+              pkgs.uv
+              pkgs.git # uvx が GitHub から取得するため
+            ];
             text = builtins.readFile ./wrappers/cube-shim.sh;
           };
         in
