@@ -106,9 +106,9 @@ bash ./bootstrap.sh
 | `multi-agent` | standard + hive-mcp（メモリ）+ cube-shim（実行）+ Stop hook / 権限雛形 | 複数エージェントの協業（メッセージ・長期記憶・未信頼コードの隔離実行） |
 
 > **multi-agent の現状（v0 の範囲）:** テンプレートの配線（`.mcp.json` / `.envrc` / devShell ラッパー
-> `hive-mcp` `cube-shim`・Stop hook・オプトイン導線）は用意済みですが、**メモリ基盤 `subaco-hive` と
-> 実行基盤 `subaco-shim` は別リポジトリで実装中**です。両者が PyPI 公開されるまで、`hive-*` MCP ツールと
-> `sandbox_run.py` はローカル dev（`SUBACO_HIVE_DEV` / `SUBACO_SHIM_DEV`）でのみ動作します。
+> `hive-mcp` `cube-shim`・Stop hook・オプトイン導線）は用意済みですが、**実行基盤 `subaco-shim` の開発は
+> 凍結しました**。メモリ基盤 `subaco-hive` は開発を続けています。どちらも PyPI には未公開のため、`hive-*` MCP ツールと
+> `sandbox_run.py` は、手元に clone したソースを `SUBACO_HIVE_DEV` / `SUBACO_SHIM_DEV` で指定したときだけ動作します。
 > minimal / standard は本体機能のみで完結し、この制約はありません。
 
 `nix flake init -t github:subaco-dev/subaco#standard` の `#standard` を `#minimal` / `#multi-agent` に
@@ -119,30 +119,32 @@ bash ./bootstrap.sh
 - **nixpkgs は常に現行安定リリースへ追随**します（2027-01 時点で `nixos-26.11`）。NixOS のリリース
   サイクル（5 月 / 11 月）に合わせて更新します。各テンプレートは nixpkgs を直接参照し、
   `flake.lock` で完全固定されます。
-- **テンプレート取得は安定タグ参照を推奨**します。`nix flake init -t github:subaco-dev/subaco#standard` は
-  既定ブランチ（main）を取得するため、開発中の main がクイックスタートを壊す可能性があります。安定運用では
-  タグを明示してください:
+- **同じ版を使い続けたいときは、コミット番号で固定**します。`nix flake init -t github:subaco-dev/subaco#standard` は
+  既定ブランチ（main）の最新を取得するため、取得する時期によって中身が変わります。リリースのタグはまだありません。
 
   ```sh
-  nix flake init -t github:subaco-dev/subaco/v0.1#standard
+  nix flake init -t github:subaco-dev/subaco/84c52659d4bdc792607e318e6423cefe8217ef01#standard
   ```
 
-  タグ運用と smoke test（3 テンプレート × ubuntu/macOS）の詳細は
+  この例は nixpkgs 26.11 に更新した時点のものです。新しいコミット番号は
+  [main の履歴](https://github.com/subaco-dev/subaco/commits/main)で確かめられます。
+  smoke test（3 テンプレート × ubuntu/macOS）の詳細は
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml)を参照してください。
 
 ## サンドボックスイメージ（multi-agent 用）
+
+> **イメージはまだ公開していません。** 使う側の `subaco-shim` の開発を凍結したため、公開の予定も決まっていません。
+> 試す場合は、下の手順でローカルビルドしてください。
 
 multi-agent テンプレートの実行プレーン（cube-shim）が使う共通 OCI イメージを、本リポジトリの
 flake が提供します（`packages.{x86_64,aarch64}-linux.sandbox-image`。`dockerTools.buildLayeredImage`）。
 中身は multi-agent の `agent-tools.nix`（tier1 + tier2）を単一情報源とするため、**どの OS・
 どのバックエンドで実行しても devShell（環境プレーン）と同じツールチェーン**が保たれます。
 
-- **配布（既定）**: vX.Y タグ push で CI（[`sandbox-image.yml`](.github/workflows/sandbox-image.yml)）が
-  x86_64-linux / aarch64-linux の 2 アーキをネイティブ Linux ランナーでビルドし、
-  `ghcr.io/subaco-dev/subaco-sandbox` へマニフェストリストとして push します。利用側は
-  **マニフェストリスト digest 固定**（`CUBE_TEMPLATE_ID=ghcr.io/subaco-dev/subaco-sandbox@sha256:...`
-  — multi-agent の `.envrc` が export）で pull し、各ドライバ（podman / Apple Container / wslc）が
-  自ホストのネイティブアーキを自動解決します。通常利用でローカルビルドは不要です。
+- **配布の仕組み（未使用）**: vX.Y タグを push すると、CI（[`sandbox-image.yml`](.github/workflows/sandbox-image.yml)）が
+  x86_64-linux / aarch64-linux の 2 アーキをビルドし、`ghcr.io/subaco-dev/subaco-sandbox` へ公開する作りです。
+  タグはまだ 1 つもないため、この公開は一度も動いていません。multi-agent の `.envrc` にある
+  `CUBE_TEMPLATE_ID` も、コメントアウトしたままです。
 - **Linux でのローカルビルド**:
 
   ```sh
@@ -190,4 +192,4 @@ just gen-tools   # .agents/tools.md を agent-tools.nix から再生成
 |---|---|
 | `subaco`（本リポジトリ） | flake テンプレート・bootstrap・devShell・知識プレーン設定 |
 | `subaco-hive` | メモリ基盤 MCP サーバー（SQLite + Zvec）。別名 hive-mcp |
-| `subaco-shim` | E2B API 互換のローカル実行シム（podman / Apple Container / wslc）。別名 cube-shim |
+| `subaco-shim` | E2B API 互換のローカル実行シム（podman / Apple Container）。別名 cube-shim。**開発凍結** |
