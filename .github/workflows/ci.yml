@@ -8,15 +8,16 @@ name: ci
 #     multi-agent のみ。minimal は a-c-m 非同梱のため対象外）。ubuntu / macos マトリクス・Determinate Nix。
 #
 # (b) タグ運用:
-#     `nix flake init -t github:subaco-dev/subaco#standard` は既定ブランチ（main）を取得するため、
-#     開発中の main 破壊が DoD の 5 分クイックスタートを壊し得る。README は安定タグ参照
-#     `github:subaco-dev/subaco/<tag>#standard` を案内する。テンプレート変更のリリース手順:
+#     タグはまだ 1 つもなく、README はコミット番号での固定を案内している。タグを付けて
+#     リリースする場合の手順:
 #       1) 本 smoke が両 OS × 3 テンプレートで green,
 #       2) 安定タグ vX.Y を付与（テンプレート変更は minor 以上）,
-#       3) README のタグ参照を更新する,
+#       3) README の取得例をタグ参照に変える,
 #       4) タグ push で sandbox-image.yml が共通サンドボックスイメージ（2 アーキ +
 #          マニフェストリスト）を GHCR へ publish するので、Job Summary の digest 固定参照を
 #          templates/multi-agent/.envrc の CUBE_TEMPLATE_ID へピン留めする（M2a-3）。
+#
+# (c) `subaco check` のテスト: README の手順で hive を入れ、ubuntu / macos で実行する。
 on:
   push:
     branches: [main]
@@ -37,6 +38,30 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v22
       - name: nix flake check
         run: nix flake check
+
+  # `subaco check` のテスト。Nix を使わず、README の「入れ方」と同じく uv だけで動かす。
+  subaco-check:
+    name: subaco check @ ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+
+      # 利用者と同じく hive の main を入れる（hive 側の変更で壊れた場合もここで気付ける）。
+      - name: hive を入れる
+        run: |
+          uv tool install git+https://github.com/subaco-dev/subaco-hive
+          uv tool dir --bin >> "$GITHUB_PATH"
+
+      # HIVE_BIN を渡し、hive が無いときにテストが skip されて合格扱いになるのを防ぐ。
+      - name: pytest
+        env:
+          HIVE_BIN: hive
+        run: uv run --python 3.11 --with pytest --no-project pytest -q tests
 
   # 3 テンプレート × 2 OS の smoke（展開 → bootstrap → devShell 基本コマンド）。
   smoke:
