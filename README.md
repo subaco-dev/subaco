@@ -177,7 +177,7 @@ subaco/
 ├── vendor/agent-context-maintainer/   # a-c-m の vendored copy 置き場（README 参照）
 ├── Justfile                  # fmt / lint / check
 └── .github/workflows/
-    ├── ci.yml                # smoke test（3 テンプレート × ubuntu/macOS）
+    ├── ci.yml                # smoke test（3 テンプレート × ubuntu/macOS）と subaco check のテスト
     └── sandbox-image.yml     # 共通サンドボックスイメージ（2 アーキ → GHCR マニフェストリスト）
 ```
 
