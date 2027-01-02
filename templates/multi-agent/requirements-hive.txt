@@ -11,6 +11,6 @@
 # **`--extra all` は必須**: subaco-hive は依存をすべて optional-dependencies に置く設計のため、
 # extras を指定しないと mcp SDK も zvec も requirements に載らず、MCP サーバーが
 # 「mcp SDK が未導入です」で即終了する（dev fallback 経路で実測）。
-# `--no-emit-project` はプロジェクト自身を除く（版の固定は `subaco-hive==<版>` 側で行うため）。
+# `--no-emit-project` はプロジェクト自身を除く（hive 自体の固定は wrappers 側のコミット番号で行うため）。
 #
 # TODO(リリース): subaco-hive の初回 PyPI 公開（v0.0.0）時に実ピンで置き換える。

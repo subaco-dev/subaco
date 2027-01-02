@@ -107,9 +107,13 @@ bash ./bootstrap.sh
 
 > **multi-agent の現状（v0 の範囲）:** テンプレートの配線（`.mcp.json` / `.envrc` / devShell ラッパー
 > `hive-mcp` `cube-shim`・Stop hook・オプトイン導線）は用意済みですが、**実行基盤 `subaco-shim` の開発は
-> 凍結しました**。メモリ基盤 `subaco-hive` は開発を続けています。どちらも PyPI には未公開のため、`hive-*` MCP ツールと
-> `sandbox_run.py` は、手元に clone したソースを `SUBACO_HIVE_DEV` / `SUBACO_SHIM_DEV` で指定したときだけ動作します。
-> minimal / standard は本体機能のみで完結し、この制約はありません。
+> 凍結しました**。メモリ基盤 `subaco-hive` は開発を続けています。どちらも PyPI には未公開のため、
+> GitHub からコミット番号を固定して取得します。手元のソースを使う場合は `SUBACO_HIVE_DEV` / `SUBACO_SHIM_DEV` で指定します。
+>
+> **2027-01-02 までに作った multi-agent プロジェクトは、取得元の変更が必要です。** 以前の `wrappers/hive-mcp.sh` と
+> `wrappers/cube-shim.sh` は、未公開の名前 `subaco-hive` / `subaco-shim` を PyPI に取りに行きます。第三者が同じ名前で
+> 登録するとそのコードが動くおそれがあるため、この 2 ファイルを
+> [新しいもの](https://github.com/subaco-dev/subaco/tree/main/templates/multi-agent/wrappers)に置き換えてください。
 
 `nix flake init -t github:subaco-dev/subaco#standard` の `#standard` を `#minimal` / `#multi-agent` に
 変えると各テンプレートを取得できます（`#` 省略時は `default` = `standard`）。
@@ -168,6 +172,7 @@ subaco/
 │   ├── minimal/  standard/  multi-agent/
 ├── scripts/
 │   ├── gen-tool-list.py      # agent-tools.nix →「## 利用可能ツール」断片（.agents/tools.md）生成
+│   ├── smoke-hive-mcp.py     # multi-agent の hive-mcp が起動して応答するかの確認（CI 用）
 │   └── vendor-acm.sh         # agent-context-maintainer 単一ファイルの vendoring（best-effort）
 ├── vendor/agent-context-maintainer/   # a-c-m の vendored copy 置き場（README 参照）
 ├── Justfile                  # fmt / lint / check

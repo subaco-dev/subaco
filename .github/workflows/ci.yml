@@ -89,6 +89,8 @@ jobs:
           # subaco-shim 側の live スイートが担う——M2b-3 のテンプレート組み込み分）。
           if [ "$TEMPLATE" = "multi-agent" ]; then
             nix develop "path:$proj" -c python3 scripts/sandbox_run.py --help >/dev/null
+            # メモリプレーン: 固定した取得元から hive-mcp が起動し、MCP に応答する。
+            nix develop "path:$proj" -c python3 "${GITHUB_WORKSPACE}/scripts/smoke-hive-mcp.py"
           fi
 
       - name: agent-context ゲート（standard / multi-agent のみ）
